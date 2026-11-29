@@ -1,4 +1,5 @@
 name: Build APK
+name: Build APK
 on: [push, workflow_dispatch]
 jobs:
   build:
@@ -11,7 +12,20 @@ jobs:
         run: yes | sdkmanager --licenses > /dev/null || true
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.9" }
-      - run: gradle assembleDebug --stacktrace
+      - name: Build
+        run: |
+          set -o pipefail
+          gradle assembleDebug --stacktrace --console=plain 2>&1 | tee build.log
+      - name: Show errors
+        if: failure()
+        run: |
+          grep -E '^e: |What went wrong|Execution failed|Could not |Unresolved|error:' -A3 build.log | head -80 > errors.txt || true
+          { echo '### Build errors'; echo '```'; cat errors.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cat errors.txt
+      - name: Upload build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: build-log, path: build.log }
       - uses: actions/upload-artifact@v4
         with:
           name: iOSDroid-debug-apk
